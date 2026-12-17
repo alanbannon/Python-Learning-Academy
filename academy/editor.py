@@ -1,4 +1,5 @@
 """Run deliberately trusted local practice code. This is NOT a security sandbox."""
+import os
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,7 @@ def run_practice(code, stdin=''):
                 deadline = time.monotonic() + TIMEOUT
                 reason = ''
                 while proc.poll() is None:
-                    if out.seek(0, 2) + err.seek(0, 2) > MAX_OUTPUT:
+                    if os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size > MAX_OUTPUT:
                         reason = 'Output limit reached. Program stopped.'
                     elif time.monotonic() >= deadline:
                         reason = 'Time limit reached (5 seconds). Program stopped.'
@@ -35,6 +36,8 @@ def run_practice(code, stdin=''):
                         break
                     time.sleep(0.02)
                 proc.wait()
+                if os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size > MAX_OUTPUT:
+                    reason = reason or 'Output limit reached.'
                 out.seek(0)
                 err.seek(0)
                 stdout = out.read(MAX_OUTPUT).decode('utf-8', errors='replace')
