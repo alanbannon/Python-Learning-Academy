@@ -4,7 +4,7 @@ window.mountPractice = function(section, lesson, index) {
   const make = (tag, text, cls) => {const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
   const btn=(label, fn, cls='button secondary')=>{const b=make('button',label,cls);b.type='button';b.addEventListener('click',fn);return b;};
   const panel=make('div',undefined,'practice-panel');
-  panel.append(make('h3','Interactive Python editor · V1.2.1'),make('p','Change the example or write your own program, then select Run my code. Each run starts a fresh Python process.','muted'));
+  panel.append(make('h3','Interactive Python editor · V1.3'),make('p','Change the example or write your own program, then select Run my code. Each run starts a fresh Python process.','muted'));
   const note=make('p','Only run code you wrote or have checked and trust. This runs on your PC with your Windows permissions, not in a security sandbox. Code can access your files and network.','notice');
   panel.append(note);
   const editor=make('textarea',undefined,'code-editor');editor.id='practice-code';editor.rows=10;editor.spellcheck=false;editor.maxLength=16000;editor.setAttribute('aria-label','Python program');editor.setAttribute('autocapitalize','off');editor.setAttribute('autocomplete','off');
@@ -17,7 +17,7 @@ window.mountPractice = function(section, lesson, index) {
   const inputLabel=make('label','Program input (optional, for input())');inputLabel.htmlFor=input.id;
   const check=make('input');check.type='checkbox';const trust=make('label',undefined,'trust-check');trust.append(check,document.createTextNode(' I understand and trust the code I am about to run.'));
   const status=make('p','Checking editor availability…','muted');status.setAttribute('aria-live','polite');
-  const result=make('pre','Your output will appear here.','output');result.setAttribute('aria-live','polite');
+  const result=make('pre','Your output will appear here.','output');result.setAttribute('aria-live','polite');result.id='practice-output';
   const assessment=make('div',undefined,'assessment-panel');
   const hasAssessment=Boolean(lesson.assessment && typeof lesson.assessment.criteria==='string');
   assessment.append(make('h3','Automatic exercise assessment'));
