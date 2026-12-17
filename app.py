@@ -1,6 +1,6 @@
 """Local learning server, with no third-party dependencies."""
 import json
-import os
+import secrets
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +9,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from academy.lessons import LESSONS
+from academy.editor import run_practice
 
 ROOT = Path(__file__).resolve().parent
 
@@ -39,9 +40,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.send_json({'error':'Local access only'}, 403)
+        if self.path == '/api/editor':
+            token = getattr(self.server, 'editor_token', '')
+            return self.send_json({'enabled': bool(token), 'token': token})
         if self.path == '/api/lessons':
             return self.send_json(LESSONS)
-        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
+        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
         if self.path in assets:
             filename, content_type = assets[self.path]
             return self.send_data((ROOT / 'academy' / filename).read_bytes(), content_type)
@@ -50,6 +54,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get('Origin') != f'http://{self.headers.get("Host")}':
             return self.send_json({'error':'Local Academy page only'}, 403)
+        if self.path == '/api/practice':
+            token = getattr(self.server, 'editor_token', '')
+            if not token or not secrets.compare_digest(token, self.headers.get('X-Academy-Token', '')):
+                return self.send_json({'error':'Practice editor is disabled or session expired. Restart the Academy.'}, 403)
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size <= 160000:
+                    raise ValueError('Request is too large or empty.')
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict) or body.get('trusted') is not True:
+                    raise ValueError('Confirm that you trust the code before running it.')
+                return self.send_json(run_practice(body.get('code'), body.get('stdin', '')))
+            except (ValueError, TypeError, OSError) as exc:
+                return self.send_json({'error': str(exc)}, 400)
         if self.path != '/api/run':
             return self.send_json({'error':'Not found'}, 404)
         try:
@@ -72,8 +90,9 @@ def main():
     except OSError:
         print('Port 8790 is unavailable. Close any running copy of the Academy and try again.')
         return 1
+    server.editor_token = secrets.token_urlsafe(32) if '--enable-editor' in sys.argv else ''
     url = 'http://127.0.0.1:8790/'
-    print(f'Python Learning Academy V1.0\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
+    print(f'Python Learning Academy V1.1\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
     if '--no-browser' not in sys.argv:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
