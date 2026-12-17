@@ -42,7 +42,7 @@ window.mountPractice = function(section, lesson, index) {
     else {const saved=previous();gradeDetails.append(make('p','Best score: '+saved.best+'/3 · Attempts: '+saved.attempts,'muted'));}
   }
   let token='', pending=false;
-  const update=()=>{run.disabled=gradeButton.disabled=!token||!check.checked||pending;};
+  const update=()=>{run.disabled=gradeButton.disabled=!token||!check.checked||pending;editor.readOnly=input.readOnly=pending;for(const b of [indent,reset,solution,clear])b.disabled=pending;};
   const execute=async(mark=false)=>{
     if(!token||!check.checked||pending)return;
     if(!editor.value.trim()){status.textContent='Enter some Python code first.';return;}
@@ -70,7 +70,7 @@ window.mountPractice = function(section, lesson, index) {
   run.disabled=gradeButton.disabled=true;check.addEventListener('change',update);
   function changed(){save();check.checked=false;update();gradeSummary.textContent='Code changed — check again to assess this draft.';gradeSummary.className='grade-summary';gradeDetails.replaceChildren();}
   editor.addEventListener('input',changed);
-  input.addEventListener('input',()=>{check.checked=false;update();});
+  input.addEventListener('input',()=>{check.checked=false;update();gradeSummary.textContent='Input changed — check again to assess this draft.';gradeSummary.className='grade-summary';gradeDetails.replaceChildren();});
   editor.addEventListener('keydown',e=>{
     if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();execute();return;}
     if(e.key==='Enter'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){
