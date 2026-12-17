@@ -10,6 +10,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from academy.lessons import LESSONS
 from academy.editor import run_practice
+from academy.assessment import assess, public_rules
 
 ROOT = Path(__file__).resolve().parent
 
@@ -44,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
             token = getattr(self.server, 'editor_token', '')
             return self.send_json({'enabled': bool(token), 'token': token})
         if self.path == '/api/lessons':
-            return self.send_json(LESSONS)
+            return self.send_json([dict(lesson, assessment=rule) for lesson, rule in zip(LESSONS, public_rules())])
         assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
         if self.path in assets:
             filename, content_type = assets[self.path]
@@ -54,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get('Origin') != f'http://{self.headers.get("Host")}':
             return self.send_json({'error':'Local Academy page only'}, 403)
-        if self.path == '/api/practice':
+        if self.path in ('/api/practice', '/api/assess'):
             token = getattr(self.server, 'editor_token', '')
             if not token or not secrets.compare_digest(token, self.headers.get('X-Academy-Token', '')):
                 return self.send_json({'error':'Practice editor is disabled or session expired. Restart the Academy.'}, 403)
@@ -65,6 +66,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(size))
                 if not isinstance(body, dict) or body.get('trusted') is not True:
                     raise ValueError('Confirm that you trust the code before running it.')
+                if self.path == '/api/assess':
+                    return self.send_json(assess(body.get('lesson'), body.get('code'), body.get('stdin', '')))
                 return self.send_json(run_practice(body.get('code'), body.get('stdin', '')))
             except (ValueError, TypeError, OSError) as exc:
                 return self.send_json({'error': str(exc)}, 400)
@@ -92,7 +95,7 @@ def main():
         return 1
     server.editor_token = secrets.token_urlsafe(32) if '--enable-editor' in sys.argv else ''
     url = 'http://127.0.0.1:8790/'
-    print(f'Python Learning Academy V1.1\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
+    print(f'Python Learning Academy V1.2\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
     if '--no-browser' not in sys.argv:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
