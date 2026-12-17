@@ -4,7 +4,7 @@ window.mountPractice = function(section, lesson, index) {
   const make = (tag, text, cls) => {const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
   const btn=(label, fn, cls='button secondary')=>{const b=make('button',label,cls);b.type='button';b.addEventListener('click',fn);return b;};
   const panel=make('div',undefined,'practice-panel');
-  panel.append(make('h3','Interactive Python editor · V1.2'),make('p','Change the example or write your own program, then select Run my code. Each run starts a fresh Python process.','muted'));
+  panel.append(make('h3','Interactive Python editor · V1.2.1'),make('p','Change the example or write your own program, then select Run my code. Each run starts a fresh Python process.','muted'));
   const note=make('p','Only run code you wrote or have checked and trust. This runs on your PC with your Windows permissions, not in a security sandbox. Code can access your files and network.','notice');
   panel.append(note);
   const editor=make('textarea',undefined,'code-editor');editor.id='practice-code';editor.rows=10;editor.spellcheck=false;editor.maxLength=16000;editor.setAttribute('aria-label','Python program');editor.setAttribute('autocapitalize','off');editor.setAttribute('autocomplete','off');
@@ -19,7 +19,10 @@ window.mountPractice = function(section, lesson, index) {
   const status=make('p','Checking editor availability…','muted');status.setAttribute('aria-live','polite');
   const result=make('pre','Your output will appear here.','output');result.setAttribute('aria-live','polite');
   const assessment=make('div',undefined,'assessment-panel');
-  assessment.append(make('h3','Automatic exercise assessment'),make('p',lesson.assessment.title),make('p','Marking criteria: '+lesson.assessment.criteria,'muted'));
+  const hasAssessment=Boolean(lesson.assessment && typeof lesson.assessment.criteria==='string');
+  assessment.append(make('h3','Automatic exercise assessment'));
+  if(hasAssessment)assessment.append(make('p',lesson.assessment.title),make('p','Marking criteria: '+lesson.assessment.criteria,'muted'));
+  else assessment.append(make('p','The running Python server is an older version. Stop the Academy command window with Ctrl+C, then double-click START_ACADEMY.bat again and refresh this page. Lessons and ordinary practice remain available.','notice'));
   const gradeSummary=make('p','Not assessed yet.','grade-summary');gradeSummary.setAttribute('aria-live','polite');
   const gradeDetails=make('div');const recordKey='python-academy-v12-assessment-'+index;
   function previous(){try{return JSON.parse(localStorage.getItem(recordKey)||'null');}catch(e){return null;}}
@@ -42,9 +45,9 @@ window.mountPractice = function(section, lesson, index) {
     else {const saved=previous();gradeDetails.append(make('p','Best score: '+saved.best+'/3 · Attempts: '+saved.attempts,'muted'));}
   }
   let token='', pending=false;
-  const update=()=>{run.disabled=gradeButton.disabled=!token||!check.checked||pending;editor.readOnly=input.readOnly=pending;for(const b of [indent,reset,solution,clear])b.disabled=pending;};
+  const update=()=>{run.disabled=!token||!check.checked||pending;gradeButton.disabled=run.disabled||!hasAssessment;editor.readOnly=input.readOnly=pending;for(const b of [indent,reset,solution,clear])b.disabled=pending;};
   const execute=async(mark=false)=>{
-    if(!token||!check.checked||pending)return;
+    if(!token||!check.checked||pending||(mark&&!hasAssessment))return;
     if(!editor.value.trim()){status.textContent='Enter some Python code first.';return;}
     pending=true;update();status.textContent=mark?'Assessing your code…':'Running your code…';result.textContent='Running…';result.className='output';
     if(mark){gradeSummary.textContent='Assessing…';gradeDetails.replaceChildren();}
