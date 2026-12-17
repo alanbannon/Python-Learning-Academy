@@ -38,7 +38,7 @@ class TestHTTP(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown();cls.server.server_close();cls.thread.join()
     def test_assets(self):
-        for path in ['/','/handbook.html','/app.js','/editor.js','/tutor.js','/style.css']:
+        for path in ['/','/handbook.html','/app.js','/editor.js','/tutor.js','/narration.js','/style.css']:
             with urlopen(self.url+path) as r:
                 self.assertEqual(r.status,200)
                 self.assertTrue(r.read())
@@ -251,3 +251,17 @@ class TestTutorHTTP(unittest.TestCase):
     def test_online_requires_consent(self):
         with self.assertRaises(HTTPError) as e: urlopen(self.request(provider='online'))
         self.assertEqual(e.exception.code,400)
+
+class TestNarrationRelease(unittest.TestCase):
+    setUpClass=classmethod(TestHTTP.setUpClass.__func__)
+    tearDownClass=classmethod(TestHTTP.tearDownClass.__func__)
+    def test_status(self):
+        with urlopen(self.url+'/api/status') as r:
+            info=json.load(r)
+            self.assertEqual(info['version'],'1.4')
+            self.assertEqual(info['lesson_count'],12)
+            self.assertTrue(info['assessment_available'])
+            self.assertTrue(info['editor_enabled'])
+    def test_narration_asset(self):
+        with urlopen(self.url+'/narration.js') as r:
+            self.assertIn(b'mountNarration',r.read())
