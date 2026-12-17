@@ -130,3 +130,62 @@ class TestPracticeHTTP(unittest.TestCase):
             self.assertEqual(err.exception.code,403)
         finally:
             self.server.editor_token='test-token'
+
+
+class TestAssessment(unittest.TestCase):
+    def test_all_solutions_pass(self):
+        from academy.assessment import assess, public_rules
+        self.assertEqual(len(public_rules()),len(LESSONS))
+        for i, lesson in enumerate(LESSONS):
+            with self.subTest(lesson=i+1):
+                result=assess(i,lesson['solution'])
+                self.assertEqual(result['assessment']['score'],3,result)
+    def test_wrong_result(self):
+        from academy.assessment import assess
+        result=assess(1,'print(200-35-30)')
+        self.assertEqual(result['assessment']['score'],2)
+        self.assertFalse(result['assessment']['passed'])
+    def test_hardcoded_output_without_technique(self):
+        from academy.assessment import assess
+        result=assess(1,'print(125)')
+        self.assertEqual(result['assessment']['score'],2)
+    def test_correct_alternative(self):
+        from academy.assessment import assess
+        self.assertTrue(assess(1,'print("Profit: £%.2f" % (200-35-40))')['assessment']['passed'])
+    def test_syntax_error(self):
+        from academy.assessment import assess
+        self.assertEqual(assess(1,'print(')['assessment']['score'],0)
+    def test_wrong_numeric_suffix(self):
+        from academy.assessment import matches
+        for value in ['1125','1250','-125','125.5']:
+            self.assertFalse(matches(value,'125'),value)
+    def test_invalid_lesson(self):
+        from academy.assessment import assess
+        for i in [-1,12,True,'1']:
+            with self.assertRaises(ValueError):
+                assess(i,'print(125)')
+
+class TestAssessmentHTTP(unittest.TestCase):
+    setUpClass = classmethod(TestHTTP.setUpClass.__func__)
+    tearDownClass = classmethod(TestHTTP.tearDownClass.__func__)
+    def request(self,token='test-token',trusted=True,origin=None,lesson=1):
+        body=json.dumps({'lesson':lesson,'code':'print(200-35-40)','trusted':trusted}).encode()
+        return Request(self.url+'/api/assess',data=body,headers={'Origin':origin or self.url,'X-Academy-Token':token,'Content-Type':'application/json'})
+    def test_grade(self):
+        with urlopen(self.request()) as r:
+            self.assertTrue(json.load(r)['assessment']['passed'])
+    def test_marking_criteria(self):
+        with urlopen(self.url+'/api/lessons') as r:
+            self.assertTrue(all(l['assessment']['criteria'] for l in json.load(r)))
+    def test_missing_token(self):
+        with self.assertRaises(HTTPError) as e: urlopen(self.request(token=''))
+        self.assertEqual(e.exception.code,403)
+    def test_missing_trust(self):
+        with self.assertRaises(HTTPError) as e: urlopen(self.request(trusted=False))
+        self.assertEqual(e.exception.code,400)
+    def test_cross_origin(self):
+        with self.assertRaises(HTTPError) as e: urlopen(self.request(origin='https://example.com'))
+        self.assertEqual(e.exception.code,403)
+    def test_bad_lesson(self):
+        with self.assertRaises(HTTPError) as e: urlopen(self.request(lesson=12))
+        self.assertEqual(e.exception.code,400)
