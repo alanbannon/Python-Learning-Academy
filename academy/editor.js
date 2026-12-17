@@ -4,7 +4,7 @@ window.mountPractice = function(section, lesson, index) {
   const make = (tag, text, cls) => {const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
   const btn=(label, fn, cls='button secondary')=>{const b=make('button',label,cls);b.type='button';b.addEventListener('click',fn);return b;};
   const panel=make('div',undefined,'practice-panel');
-  panel.append(make('h3','Interactive Python editor · V1.3'),make('p','Change the example or write your own program, then select Run my code. Each run starts a fresh Python process.','muted'));
+  panel.append(make('h3','Interactive Python editor · V1.4'),make('p','Change the example or write your own program, then select Run my code. Each run starts a fresh Python process.','muted'));
   const note=make('p','Only run code you wrote or have checked and trust. This runs on your PC with your Windows permissions, not in a security sandbox. Code can access your files and network.','notice');
   panel.append(note);
   const editor=make('textarea',undefined,'code-editor');editor.id='practice-code';editor.rows=10;editor.spellcheck=false;editor.maxLength=16000;editor.setAttribute('aria-label','Python program');editor.setAttribute('autocapitalize','off');editor.setAttribute('autocomplete','off');
