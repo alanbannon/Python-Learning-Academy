@@ -38,7 +38,7 @@ class TestHTTP(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown();cls.server.server_close();cls.thread.join()
     def test_assets(self):
-        for path in ['/','/handbook.html','/app.js','/editor.js','/style.css']:
+        for path in ['/','/handbook.html','/app.js','/editor.js','/tutor.js','/style.css']:
             with urlopen(self.url+path) as r:
                 self.assertEqual(r.status,200)
                 self.assertTrue(r.read())
@@ -188,4 +188,66 @@ class TestAssessmentHTTP(unittest.TestCase):
         self.assertEqual(e.exception.code,403)
     def test_bad_lesson(self):
         with self.assertRaises(HTTPError) as e: urlopen(self.request(lesson=12))
+        self.assertEqual(e.exception.code,400)
+
+
+class TestTutor(unittest.TestCase):
+    def test_all_lesson_hints(self):
+        from academy.tutor import local_tutor
+        for i in range(12):
+            self.assertIn('Marking criteria',local_tutor(i,'hint'))
+    def test_static_syntax(self):
+        from academy.tutor import local_tutor
+        self.assertIn('SyntaxError',local_tutor(0,'review','print('))
+    def test_runtime_error(self):
+        from academy.tutor import local_tutor
+        self.assertIn('defined',local_tutor(0,'debug','print(x)','Traceback\nNameError: name x is not defined'))
+    def test_free_question(self):
+        from academy.tutor import local_tutor
+        self.assertIn('refers to a value',local_tutor(0,'question',question='What is a variable?'))
+        self.assertIn('does not understand',local_tutor(0,'question',question='What about metaclasses?'))
+    def test_invalid_requests(self):
+        from academy.tutor import local_tutor
+        for args in [(12,'hint'),(True,'hint'),(0,'invalid'),(0,'question')]:
+            with self.assertRaises(ValueError): local_tutor(*args)
+    def test_no_execution(self):
+        from academy.tutor import local_tutor
+        self.assertIn('parse',local_tutor(0,'review','raise RuntimeError("Do not run me")'))
+    def test_online_consent(self):
+        from academy.tutor import online_tutor
+        with self.assertRaises(ValueError): online_tutor(0,'hint',consent=False)
+    def test_online_mock(self):
+        import os
+        from unittest.mock import patch, MagicMock
+        from academy.tutor import online_tutor
+        response=MagicMock()
+        response.__enter__.return_value.read.return_value=json.dumps({'status':'completed','output':[{'type':'message','content':[{'type':'output_text','text':'Use print().'}]}]}).encode()
+        with patch.dict(os.environ,{'ACADEMY_OPENAI_API_KEY':'test-only','ACADEMY_OPENAI_MODEL':'mock-model'}), patch('academy.tutor.urlopen',return_value=response) as call:
+            self.assertEqual(online_tutor(0,'hint',consent=True),'Use print().')
+            req=call.call_args.args[0]
+            self.assertEqual(req.full_url,'https://api.openai.com/v1/responses')
+            self.assertFalse(json.loads(req.data)['store'])
+    def test_key_not_inherited(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ,{'ACADEMY_OPENAI_API_KEY':'test-only'}):
+            result=run_practice('import os\nprint(os.getenv("ACADEMY_OPENAI_API_KEY"))')
+            self.assertEqual(result['output'].strip(),'None')
+
+class TestTutorHTTP(unittest.TestCase):
+    setUpClass=classmethod(TestHTTP.setUpClass.__func__)
+    tearDownClass=classmethod(TestHTTP.tearDownClass.__func__)
+    def request(self,provider='offline',origin=None,token='test-token',consent=False):
+        return Request(self.url+'/api/tutor',data=json.dumps({'lesson':0,'mode':'hint','provider':provider,'consent':consent}).encode(),headers={'Origin':origin or self.url,'X-Academy-Token':token,'Content-Type':'application/json'})
+    def test_offline_endpoint(self):
+        with urlopen(self.request()) as r:
+            self.assertIn('starting hint',json.load(r)['answer'])
+    def test_cross_origin(self):
+        with self.assertRaises(HTTPError) as e: urlopen(self.request(origin='https://example.com'))
+        self.assertEqual(e.exception.code,403)
+    def test_online_requires_token(self):
+        with self.assertRaises(HTTPError) as e: urlopen(self.request(provider='online',token='',consent=True))
+        self.assertEqual(e.exception.code,403)
+    def test_online_requires_consent(self):
+        with self.assertRaises(HTTPError) as e: urlopen(self.request(provider='online'))
         self.assertEqual(e.exception.code,400)
