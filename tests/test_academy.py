@@ -62,6 +62,13 @@ class TestHTTP(unittest.TestCase):
 
 
 class TestPractice(unittest.TestCase):
+    def test_all_suggested_solutions(self):
+        expected = ['Hello, Alan!', '125', 'Stock available', 'Amigo', '14', 'My Python notes', 'Blue Study: £80', '5.0', '160', 'GBP', 'Open the Python Academy.', '£240']
+        for i, (lesson, wanted) in enumerate(zip(LESSONS, expected)):
+            with self.subTest(lesson=i+1):
+                result=run_practice(lesson['solution'])
+                self.assertTrue(result['ok'], result['error'])
+                self.assertIn(wanted, result['output'])
     def test_editable_code(self):
         result=run_practice('print(200 - 35 - 40)')
         self.assertTrue(result['ok'])
