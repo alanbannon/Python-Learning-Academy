@@ -95,7 +95,7 @@ def main():
         return 1
     server.editor_token = secrets.token_urlsafe(32) if '--enable-editor' in sys.argv else ''
     url = 'http://127.0.0.1:8790/'
-    print(f'Python Learning Academy V1.2\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
+    print(f'Python Learning Academy V1.2.1\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
     if '--no-browser' not in sys.argv:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
