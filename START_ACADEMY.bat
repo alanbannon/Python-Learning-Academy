@@ -8,9 +8,9 @@ echo Python was not found. Install Python 3.11 or newer, then try again.
 pause
 exit /b 1
 :usepython
-python app.py
+python app.py --enable-editor
 if errorlevel 1 pause
 exit /b
 :usepy
-py -3 app.py
+py -3 app.py --enable-editor
 if errorlevel 1 pause
