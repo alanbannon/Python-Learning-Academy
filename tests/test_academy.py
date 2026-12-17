@@ -258,10 +258,50 @@ class TestNarrationRelease(unittest.TestCase):
     def test_status(self):
         with urlopen(self.url+'/api/status') as r:
             info=json.load(r)
-            self.assertEqual(info['version'],'1.4')
+            self.assertEqual(info['version'],'3.0')
             self.assertEqual(info['lesson_count'],12)
             self.assertTrue(info['assessment_available'])
             self.assertTrue(info['editor_enabled'])
     def test_narration_asset(self):
         with urlopen(self.url+'/narration.js') as r:
             self.assertIn(b'mountNarration',r.read())
+
+
+class TestDevelopmentLab(unittest.TestCase):
+    setUpClass=classmethod(TestHTTP.setUpClass.__func__)
+    tearDownClass=classmethod(TestHTTP.tearDownClass.__func__)
+    def test_lab_assets(self):
+        for path in ['/lab.html','/lab-data.js','/lab.js']:
+            with urlopen(self.url+path) as response:
+                self.assertEqual(response.status,200)
+                self.assertTrue(response.read())
+    def test_workshop_download(self):
+        from zipfile import ZipFile
+        from io import BytesIO
+        with urlopen(self.url+'/downloads/art-profit.zip') as response:
+            self.assertEqual(response.headers.get_content_type(),'application/zip')
+            self.assertIn('attachment',response.headers['Content-Disposition'])
+            with ZipFile(BytesIO(response.read())) as archive:
+                self.assertEqual(set(archive.namelist()),{'README.md','profit.py','main.py','test_profit.py'})
+                self.assertIsNone(archive.testzip())
+    def test_workshop_unit_tests(self):
+        import subprocess, sys
+        from pathlib import Path
+        folder=Path(__file__).resolve().parent.parent/'workshops'/'art_profit'
+        result=subprocess.run([sys.executable,'-m','unittest','-v'],cwd=folder,capture_output=True,text=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+    def test_all_lab_solutions(self):
+        import re
+        from pathlib import Path
+        source=(Path(__file__).resolve().parent.parent/'academy'/'lab-data.js').read_text(encoding='utf-8')
+        match=re.search(r'window\.ACADEMY_LAB_DATA\s*=\s*(\{.*\});\s*$',source,re.S)
+        self.assertIsNotNone(match)
+        data=json.loads(match.group(1))
+        for item in data['projects']+data['debug']:
+            with self.subTest(challenge=item['id']):
+                result=run_practice(item['solution'])
+                self.assertTrue(result['ok'],result)
+                self.assertEqual(result['output'].strip(),item['expected'].strip())
+        for item in data['templates']:
+            with self.subTest(template=item['id']):
+                compile(item['code'],item['filename'],'exec')
