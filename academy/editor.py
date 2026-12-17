@@ -23,7 +23,7 @@ def run_practice(code, stdin=''):
         with tempfile.TemporaryDirectory(prefix='academy-practice-') as folder, tempfile.TemporaryFile() as inp, tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             inp.write(stdin.encode('utf-8'))
             inp.seek(0)
-            with subprocess.Popen([sys.executable, '-I', '-X', 'utf8', '-u', '-c', code], cwd=folder, stdin=inp, stdout=out, stderr=err) as proc:
+            with subprocess.Popen([sys.executable, '-I', '-X', 'utf8', '-u', '-c', code], cwd=folder, stdin=inp, stdout=out, stderr=err, env={k:v for k,v in os.environ.items() if k.upper() not in ('ACADEMY_OPENAI_API_KEY','OPENAI_API_KEY')}) as proc:
                 deadline = time.monotonic() + TIMEOUT
                 reason = ''
                 while proc.poll() is None:
