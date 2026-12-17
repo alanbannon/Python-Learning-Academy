@@ -19,7 +19,7 @@ Alternatively, from a command prompt in the folder, run `python app.py --enable-
 - Twelve introductory modules, covering first commands through a complete art-profit mini-project.
 - Actual execution of the bundled examples using the local Python interpreter.
 - Practice prompts, suggested solutions, one knowledge check per lesson, and completion tracking.
-- Interactive Python editor in every lesson: editable code, optional standard input, output/error display, per-lesson local drafts, reset, suggested solution and .py download.
+- Interactive Python editor in every lesson: editable code, optional standard input, output/error display, per-lesson local drafts, reset, complete runnable suggested solutions, auto-indentation, an Insert 4 spaces button, common error tips and .py download.
 - Integrated printable learner's handbook.
 - Progress stored in local browser storage, not synced across devices or browsers.
 
