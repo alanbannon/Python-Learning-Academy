@@ -1,4 +1,4 @@
-# Python Learning Academy · V1.2
+# Python Learning Academy · V1.2.1
 
 The Academy has three stages, taking you from absolute beginner to developing your first complete Python program.
 
@@ -42,3 +42,7 @@ Run automated tests from the project directory: `python -m unittest discover -s 
 ## Limitations
 
 Introductory material, not an advanced Python course. No built-in live API integration, AI tutor or narration yet. Assessment is rule-based: selected syntax evidence and output checks, not comprehensive tests or AI marking. It may accept hard-coded answers or reject alternative valid techniques. The editor uses batch input, not a live terminal. Drafts and completion progress are browser-local. Automated test suite covers examples, the practice runner, assessment and local HTTP endpoints. Run it using the command above. Windows and browser interaction still need user acceptance testing.
+
+### V1.2.1 maintenance fix
+
+After pulling updates, stop the previous command window (Ctrl+C), relaunch START_ACADEMY.bat and refresh the browser (Ctrl+F5). Older running servers may return lesson data without assessment criteria; the page now keeps lessons available and disables marking until the server is restarted. Editor failures no longer hide the entire lesson.
