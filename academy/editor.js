@@ -72,6 +72,7 @@ window.mountPractice = function(section, lesson, index) {
   editor.addEventListener('input',changed);
   input.addEventListener('input',()=>{check.checked=false;update();gradeSummary.textContent='Input changed — check again to assess this draft.';gradeSummary.className='grade-summary';gradeDetails.replaceChildren();});
   editor.addEventListener('keydown',e=>{
+    if(pending)return;
     if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();execute();return;}
     if(e.key==='Enter'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){
       const start=editor.selectionStart,end=editor.selectionEnd;
