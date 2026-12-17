@@ -1,5 +1,6 @@
 """Local learning server, with no third-party dependencies."""
 import json
+import os
 import secrets
 from pathlib import Path
 import subprocess
@@ -11,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from academy.lessons import LESSONS
 from academy.editor import run_practice
 from academy.assessment import assess, public_rules
+from academy.tutor import config as tutor_config, local_tutor, online_tutor
 
 ROOT = Path(__file__).resolve().parent
 
@@ -19,7 +21,7 @@ def run_example(index):
         raise ValueError('Unknown lesson')
     # Run only the bundled, reviewed examples; no user-supplied code is accepted.
     with tempfile.TemporaryDirectory(prefix='python-academy-') as folder:
-        result = subprocess.run([sys.executable, '-I', '-X', 'utf8', '-c', LESSONS[index]['code']], cwd=folder, capture_output=True, encoding='utf-8', errors='replace', timeout=5)
+        result = subprocess.run([sys.executable, '-I', '-X', 'utf8', '-c', LESSONS[index]['code']], cwd=folder, capture_output=True, encoding='utf-8', errors='replace', timeout=5, env={k:v for k,v in os.environ.items() if k.upper() not in ('ACADEMY_OPENAI_API_KEY','OPENAI_API_KEY')})
     return {'output': result.stdout, 'error': result.stderr, 'ok': result.returncode == 0}
 
 class Handler(BaseHTTPRequestHandler):
@@ -44,9 +46,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/editor':
             token = getattr(self.server, 'editor_token', '')
             return self.send_json({'enabled': bool(token), 'token': token})
+        if self.path == '/api/tutor/config':
+            return self.send_json(tutor_config())
         if self.path == '/api/lessons':
             return self.send_json([dict(lesson, assessment=rule) for lesson, rule in zip(LESSONS, public_rules())])
-        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
+        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/tutor.js': ('tutor.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
         if self.path in assets:
             filename, content_type = assets[self.path]
             return self.send_data((ROOT / 'academy' / filename).read_bytes(), content_type)
@@ -55,6 +59,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get('Origin') != f'http://{self.headers.get("Host")}':
             return self.send_json({'error':'Local Academy page only'}, 403)
+        if self.path == '/api/tutor':
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size <= 160000:
+                    raise ValueError('Request too large or empty.')
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict): raise ValueError('Invalid tutor request.')
+                args = (body.get('lesson'), body.get('mode'), body.get('code', ''), body.get('error', ''), body.get('question', ''))
+                if body.get('provider') == 'online':
+                    token = getattr(self.server, 'editor_token', '')
+                    if not token or not secrets.compare_digest(token, self.headers.get('X-Academy-Token', '')):
+                        return self.send_json({'error':'Restart the Academy with its launcher before using online help.'}, 403)
+                    answer = online_tutor(*args, consent=body.get('consent'))
+                    return self.send_json({'answer': answer, 'provider': 'online'})
+                if body.get('provider') != 'offline': raise ValueError('Unknown tutor provider.')
+                return self.send_json({'answer': local_tutor(*args), 'provider': 'offline'})
+            except (ValueError, TypeError, OSError) as exc:
+                return self.send_json({'error': str(exc)}, 400)
         if self.path in ('/api/practice', '/api/assess'):
             token = getattr(self.server, 'editor_token', '')
             if not token or not secrets.compare_digest(token, self.headers.get('X-Academy-Token', '')):
@@ -95,7 +117,7 @@ def main():
         return 1
     server.editor_token = secrets.token_urlsafe(32) if '--enable-editor' in sys.argv else ''
     url = 'http://127.0.0.1:8790/'
-    print(f'Python Learning Academy V1.2.1\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
+    print(f'Python Learning Academy V1.3\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
     if '--no-browser' not in sys.argv:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
