@@ -7,7 +7,7 @@
   function chunks(text){
     const result=[];
     for(const paragraph of String(text||'').split(/\n+/)){
-      const sentences=paragraph.trim().match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g)||[paragraph];
+      const sentences=paragraph.trim().split(/(?<=[.!?])\s+/);
       for(const sentence of sentences){
         let rest=sentence.trim();
         while(rest.length>170){
