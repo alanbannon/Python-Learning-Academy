@@ -1,0 +1,88 @@
+"""Local learning server, with no third-party dependencies."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from academy.lessons import LESSONS
+
+ROOT = Path(__file__).resolve().parent
+
+def run_example(index):
+    if type(index) is not int or not 0 <= index < len(LESSONS):
+        raise ValueError('Unknown lesson')
+    # Run only the bundled, reviewed examples; no user-supplied code is accepted.
+    with tempfile.TemporaryDirectory(prefix='python-academy-') as folder:
+        result = subprocess.run([sys.executable, '-I', '-X', 'utf8', '-c', LESSONS[index]['code']], cwd=folder, capture_output=True, encoding='utf-8', errors='replace', timeout=5)
+    return {'output': result.stdout, 'error': result.stderr, 'ok': result.returncode == 0}
+
+class Handler(BaseHTTPRequestHandler):
+    def send_data(self, data, content_type, status=200):
+        self.send_response(status)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_json(self, obj, status=200):
+        self.send_data(json.dumps(obj, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8', status)
+
+    def valid_host(self):
+        return self.headers.get('Host') in {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+
+    def do_GET(self):
+        if not self.valid_host():
+            return self.send_json({'error':'Local access only'}, 403)
+        if self.path == '/api/lessons':
+            return self.send_json(LESSONS)
+        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
+        if self.path in assets:
+            filename, content_type = assets[self.path]
+            return self.send_data((ROOT / 'academy' / filename).read_bytes(), content_type)
+        self.send_json({'error':'Not found'}, 404)
+
+    def do_POST(self):
+        if not self.valid_host() or self.headers.get('Origin') != f'http://{self.headers.get("Host")}':
+            return self.send_json({'error':'Local Academy page only'}, 403)
+        if self.path != '/api/run':
+            return self.send_json({'error':'Not found'}, 404)
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 256:
+                raise ValueError('Invalid request')
+            body = json.loads(self.rfile.read(size))
+            return self.send_json(run_example(body['lesson']))
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+            return self.send_json({'error':'Invalid lesson request'}, 400)
+        except subprocess.TimeoutExpired:
+            return self.send_json({'error':'Example timed out'}, 500)
+
+    def log_message(self, *args):
+        pass
+
+def main():
+    try:
+        server = ThreadingHTTPServer(('127.0.0.1', 8790), Handler)
+    except OSError:
+        print('Port 8790 is unavailable. Close any running copy of the Academy and try again.')
+        return 1
+    url = 'http://127.0.0.1:8790/'
+    print(f'Python Learning Academy V1.0\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
+    if '--no-browser' not in sys.argv:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print('\nAcademy stopped.')
+    finally:
+        server.server_close()
+    return 0
+
+if __name__ == '__main__':
+    sys.exit(main())
