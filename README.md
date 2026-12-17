@@ -1,4 +1,4 @@
-# Python Learning Academy · V1.0
+# Python Learning Academy · V1.1
 
 The Academy has three stages, taking you from absolute beginner to developing your first complete Python program.
 
@@ -12,13 +12,14 @@ A beginner-friendly, local browser application for learning Python through short
 4. A browser should open at `http://127.0.0.1:8790/`. If not, paste that address into Edge or another browser.
 5. Keep the command window open. Press Ctrl+C in that window to stop the application.
 
-Alternatively, from a command prompt in the folder, run `python app.py` (or `py -3 app.py`). Python 3.11+ is recommended; no pip installs, accounts or API keys are needed. The Academy only listens on the loopback interface. Do not expose it publicly. If port 8790 is busy, stop the existing service or copy of the Academy before launching.
+Alternatively, from a command prompt in the folder, run `python app.py --enable-editor` (or `py -3 app.py --enable-editor`). Python 3.11+ is recommended; no pip installs, accounts or API keys are needed. The Academy only listens on the loopback interface. Do not expose it publicly. If port 8790 is busy, stop the existing service or copy of the Academy before launching.
 
 ## Contents
 
 - Twelve introductory modules, covering first commands through a complete art-profit mini-project.
 - Actual execution of the bundled examples using the local Python interpreter.
 - Practice prompts, suggested solutions, one knowledge check per lesson, and completion tracking.
+- Interactive Python editor in every lesson: editable code, optional standard input, output/error display, per-lesson local drafts, reset, suggested solution and .py download.
 - Integrated printable learner's handbook.
 - Progress stored in local browser storage, not synced across devices or browsers.
 
@@ -30,7 +31,7 @@ Run automated tests from the project directory: `python -m unittest discover -s 
 
 ## Roadmap (proposed)
 
-- V1.1: Interactive code editor with a carefully scoped execution design.
+- V1.1: Interactive code editor — implemented.
 - V1.2: Automated practice assessment and expanded quizzes.
 - V1.3: AI programming tutor (optional, with explicit service configuration).
 - V1.4: Narration, voice selection, playback controls.
@@ -39,4 +40,4 @@ Run automated tests from the project directory: `python -m unittest discover -s 
 
 ## Limitations
 
-Introductory material, not an advanced Python course. No online API calls, arbitrary code editor, AI tutor, narration or automated grading of free-text exercises yet. This release has automated tests for examples and local HTTP endpoints; Windows and browser interaction still need user acceptance testing.
+Introductory material, not an advanced Python course. No built-in live API integration, AI tutor, narration or automated grading of free-text exercises yet. The editor uses batch input, not a live terminal. Drafts and completion progress are browser-local. Automated tests cover examples, the practice runner and local HTTP endpoints. Windows and browser interaction still need user acceptance testing.
