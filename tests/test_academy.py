@@ -5,6 +5,7 @@ from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 from http.server import ThreadingHTTPServer
 from app import Handler, run_example
+from academy.editor import run_practice
 from academy.lessons import LESSONS
 
 class TestExamples(unittest.TestCase):
@@ -29,6 +30,7 @@ class TestHTTP(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+        cls.server.editor_token='test-token'
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True)
         cls.thread.start()
         cls.url=f'http://127.0.0.1:{cls.server.server_port}'
@@ -36,7 +38,7 @@ class TestHTTP(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown();cls.server.server_close();cls.thread.join()
     def test_assets(self):
-        for path in ['/','/handbook.html','/app.js','/style.css']:
+        for path in ['/','/handbook.html','/app.js','/editor.js','/style.css']:
             with urlopen(self.url+path) as r:
                 self.assertEqual(r.status,200)
                 self.assertTrue(r.read())
@@ -57,3 +59,67 @@ class TestHTTP(unittest.TestCase):
         with self.assertRaises(HTTPError) as err:
             urlopen(req)
         self.assertEqual(err.exception.code,400)
+
+
+class TestPractice(unittest.TestCase):
+    def test_editable_code(self):
+        result=run_practice('print(200 - 35 - 40)')
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['output'].strip(),'125')
+    def test_input(self):
+        result=run_practice('print("Hello", input())','Alan\n')
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['output'].strip(),'Hello Alan')
+    def test_syntax_error(self):
+        result=run_practice('print(')
+        self.assertFalse(result['ok'])
+        self.assertIn('SyntaxError',result['error'])
+    def test_timeout(self):
+        result=run_practice('while True: pass')
+        self.assertFalse(result['ok'])
+        self.assertIn('Time limit',result['error'])
+    def test_output_limit(self):
+        result=run_practice('print("a"*70000)')
+        self.assertFalse(result['ok'])
+        self.assertLessEqual(len(result['output']),64000)
+        self.assertIn('Output limit',result['error'])
+    def test_invalid_code(self):
+        for code in ['',None,'x'*16001]:
+            with self.assertRaises(ValueError):
+                run_practice(code)
+    def test_fresh_process(self):
+        self.assertTrue(run_practice('x=5')['ok'])
+        self.assertIn('NameError',run_practice('print(x)')['error'])
+
+class TestPracticeHTTP(unittest.TestCase):
+    setUpClass = classmethod(TestHTTP.setUpClass.__func__)
+    tearDownClass = classmethod(TestHTTP.tearDownClass.__func__)
+    def practice(self, token='test-token', trusted=True, origin=None):
+        data=json.dumps({'code':'print(42)','trusted':trusted}).encode()
+        return Request(self.url+'/api/practice',data=data,headers={'Origin':origin or self.url,'X-Academy-Token':token,'Content-Type':'application/json'})
+    def test_editor_configuration(self):
+        with urlopen(self.url+'/api/editor') as r:
+            self.assertEqual(json.load(r),{'enabled':True,'token':'test-token'})
+    def test_practice_endpoint(self):
+        with urlopen(self.practice()) as r:
+            self.assertEqual(json.load(r)['output'].strip(),'42')
+    def test_practice_requires_token(self):
+        with self.assertRaises(HTTPError) as err:
+            urlopen(self.practice(token='wrong'))
+        self.assertEqual(err.exception.code,403)
+    def test_practice_requires_trust(self):
+        with self.assertRaises(HTTPError) as err:
+            urlopen(self.practice(trusted=False))
+        self.assertEqual(err.exception.code,400)
+    def test_practice_rejects_other_origin(self):
+        with self.assertRaises(HTTPError) as err:
+            urlopen(self.practice(origin='http://example.com'))
+        self.assertEqual(err.exception.code,403)
+    def test_editor_disabled(self):
+        self.server.editor_token=''
+        try:
+            with self.assertRaises(HTTPError) as err:
+                urlopen(self.practice())
+            self.assertEqual(err.exception.code,403)
+        finally:
+            self.server.editor_token='test-token'
