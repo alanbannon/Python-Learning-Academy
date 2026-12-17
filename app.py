@@ -15,6 +15,7 @@ from academy.assessment import assess, public_rules
 from academy.tutor import config as tutor_config, local_tutor, online_tutor
 
 ROOT = Path(__file__).resolve().parent
+VERSION = '1.4'
 
 def run_example(index):
     if type(index) is not int or not 0 <= index < len(LESSONS):
@@ -43,6 +44,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.send_json({'error':'Local access only'}, 403)
+        if self.path == '/api/status':
+            return self.send_json({'version': VERSION, 'lesson_count': len(LESSONS), 'assessment_available': len(public_rules()) == len(LESSONS) and bool(LESSONS), 'editor_enabled': bool(getattr(self.server, 'editor_token', ''))})
         if self.path == '/api/editor':
             token = getattr(self.server, 'editor_token', '')
             return self.send_json({'enabled': bool(token), 'token': token})
@@ -50,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(tutor_config())
         if self.path == '/api/lessons':
             return self.send_json([dict(lesson, assessment=rule) for lesson, rule in zip(LESSONS, public_rules())])
-        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/tutor.js': ('tutor.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
+        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/tutor.js': ('tutor.js','text/javascript; charset=utf-8'), '/narration.js': ('narration.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
         if self.path in assets:
             filename, content_type = assets[self.path]
             return self.send_data((ROOT / 'academy' / filename).read_bytes(), content_type)
@@ -113,11 +116,11 @@ def main():
     try:
         server = ThreadingHTTPServer(('127.0.0.1', 8790), Handler)
     except OSError:
-        print('Port 8790 is unavailable. Close any running copy of the Academy and try again.')
+        print('Port 8790 is unavailable. An older Academy server or another application may already be running.\nStop that server with Ctrl+C in its own command window and relaunch.\nTo inspect the port, run: netstat -ano | findstr :8790')
         return 1
     server.editor_token = secrets.token_urlsafe(32) if '--enable-editor' in sys.argv else ''
     url = 'http://127.0.0.1:8790/'
-    print(f'Python Learning Academy V1.3\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
+    print(f'Python Learning Academy V{VERSION}\nProject folder: {ROOT}\nOpen {url}\nKeep this window open. Press Ctrl+C to stop.')
     if '--no-browser' not in sys.argv:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
