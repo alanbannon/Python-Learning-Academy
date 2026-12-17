@@ -13,9 +13,10 @@ from academy.lessons import LESSONS
 from academy.editor import run_practice
 from academy.assessment import assess, public_rules
 from academy.tutor import config as tutor_config, local_tutor, online_tutor
+from academy.workshop import workshop_zip
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.4'
+VERSION = '3.0'
 
 def run_example(index):
     if type(index) is not int or not 0 <= index < len(LESSONS):
@@ -26,12 +27,14 @@ def run_example(index):
     return {'output': result.stdout, 'error': result.stderr, 'ok': result.returncode == 0}
 
 class Handler(BaseHTTPRequestHandler):
-    def send_data(self, data, content_type, status=200):
+    def send_data(self, data, content_type, status=200, filename=None):
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
+        if filename:
+            self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
         self.end_headers()
         self.wfile.write(data)
 
@@ -53,7 +56,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(tutor_config())
         if self.path == '/api/lessons':
             return self.send_json([dict(lesson, assessment=rule) for lesson, rule in zip(LESSONS, public_rules())])
-        assets = {'/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/tutor.js': ('tutor.js','text/javascript; charset=utf-8'), '/narration.js': ('narration.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
+        if self.path == '/downloads/art-profit.zip':
+            try:
+                return self.send_data(workshop_zip(), 'application/zip', filename='art-profit-workshop.zip')
+            except OSError:
+                return self.send_json({'error':'Workshop files missing. Pull the latest GitHub update.'}, 503)
+        assets = {'/lab.html': ('lab.html','text/html; charset=utf-8'), '/lab.js': ('lab.js','text/javascript; charset=utf-8'), '/lab-data.js': ('lab-data.js','text/javascript; charset=utf-8'), '/': ('index.html','text/html; charset=utf-8'), '/app.js': ('app.js','text/javascript; charset=utf-8'), '/editor.js': ('editor.js','text/javascript; charset=utf-8'), '/tutor.js': ('tutor.js','text/javascript; charset=utf-8'), '/narration.js': ('narration.js','text/javascript; charset=utf-8'), '/style.css': ('style.css','text/css; charset=utf-8'), '/handbook.html': ('handbook.html','text/html; charset=utf-8')}
         if self.path in assets:
             filename, content_type = assets[self.path]
             return self.send_data((ROOT / 'academy' / filename).read_bytes(), content_type)
